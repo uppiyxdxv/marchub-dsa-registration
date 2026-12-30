@@ -572,12 +572,13 @@ async function handle(req, res) {
 
   // Optional Razorpay webhook (set RAZORPAY_WEBHOOK_SECRET in Razorpay Dashboard -> Webhooks)
   if (method === 'POST' && pathname === '/api/razorpay/webhook') {
+    if (!RAZORPAY_WEBHOOK_SECRET) {
+      return send(res, 503, { error: 'Webhook secret not configured.' });
+    }
     const raw = await readRawBody(req);
-    if (RAZORPAY_WEBHOOK_SECRET) {
-      const expected = crypto.createHmac('sha256', RAZORPAY_WEBHOOK_SECRET).update(raw).digest('hex');
-      if (!safeEqualHex(req.headers['x-razorpay-signature'], expected)) {
-        return send(res, 400, { error: 'Invalid webhook signature.' });
-      }
+    const expected = crypto.createHmac('sha256', RAZORPAY_WEBHOOK_SECRET).update(raw).digest('hex');
+    if (!safeEqualHex(req.headers['x-razorpay-signature'], expected)) {
+      return send(res, 400, { error: 'Invalid webhook signature.' });
     }
     let payload;
     try { payload = JSON.parse(raw); } catch (_) { return send(res, 400, { error: 'Invalid payload.' }); }

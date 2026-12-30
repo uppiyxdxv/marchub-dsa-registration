@@ -218,6 +218,11 @@
             <div class="field"><label>Class Timing Description</label><input id="setClassDesc" placeholder="Evening timings that fit around your college schedule." /></div>
           </div>
           <div class="field" style="margin-top:1rem;"><label>Class Meeting Link</label><input id="setLink" placeholder="https://meet.google.com/..." /></div>
+          <div class="field" style="margin-top:1rem;display:flex;align-items:center;gap:.6rem;">
+            <input type="checkbox" id="setPaymentEnabled" style="width:auto;" />
+            <label for="setPaymentEnabled" style="margin:0;">Enable Razorpay online payments (turn ON after your website domain is approved in Razorpay)</label>
+          </div>
+          <div class="field" style="margin-top:1rem;"><label>Registration Confirmation Message (shown when online payment is OFF)</label><textarea id="setRegMsg" rows="3"></textarea></div>
           <div class="field" style="margin-top:1rem;"><label>Confirmation Message (shown after successful payment)</label><textarea id="setMsg" rows="3"></textarea></div>
           <button type="submit" class="btn btn-primary" style="margin-top:1rem;">Save Settings</button>
         </form>
@@ -301,6 +306,8 @@
         $('setTime').value = s.settings.classTime || '';
         $('setClassDesc').value = s.settings.classDesc || '';
         $('setLink').value = s.settings.classLink || '';
+        $('setPaymentEnabled').checked = s.settings.paymentEnabled === true;
+        $('setRegMsg').value = s.settings.registrationMessage || '';
         $('setMsg').value = s.settings.confirmationMessage || '';
         renderStats();
         renderRegistrations();
@@ -491,6 +498,8 @@
             classTime: $('setTime').value.trim(),
             classDesc: $('setClassDesc').value.trim(),
             classLink: $('setLink').value.trim(),
+            paymentEnabled: $('setPaymentEnabled').checked,
+            registrationMessage: $('setRegMsg').value.trim(),
             confirmationMessage: $('setMsg').value.trim(),
           }),
         });

@@ -209,21 +209,21 @@
               <span class="val" id="feeDisplay">₹1</span>
             </div>
 
-            <button type="submit" class="btn-pay" id="payBtn">Pay with Razorpay</button>
+            <button type="submit" class="btn-pay" id="payBtn">Submit Registration</button>
             <button type="button" class="btn-outline hidden" id="checkPaymentBtn" style="width:100%;margin-top:.75rem;">Already paid? Check payment status</button>
-            <p class="note">You will be redirected to Razorpay's secure checkout. No card details are stored here.</p>
+            <p class="note" id="payNote">Your details will be saved. Online payment will be enabled soon.</p>
           </form>
         </div>
 
         <div class="success" id="successArea" aria-live="polite">
           <div class="success-icon">✓</div>
-          <h3>Payment verified!</h3>
+          <h3 id="successTitle">Registration submitted!</h3>
           <p id="successMessage">Thank you! Your registration is saved.</p>
           <div class="receipt">
             <div class="row"><span class="k">Name</span><span class="v" id="s-name"></span></div>
             <div class="row"><span class="k">Email</span><span class="v" id="s-email"></span></div>
             <div class="row"><span class="k">Course</span><span class="v" id="s-course"></span></div>
-            <div class="row"><span class="k">Payment ID</span><span class="v" id="s-payment"></span></div>
+            <div class="row" id="s-payment-row"><span class="k">Payment ID</span><span class="v" id="s-payment"></span></div>
           </div>
           <button type="button" class="btn-outline" id="anotherBtn">Register another student</button>
         </div>
@@ -240,6 +240,7 @@
     const $ = id => document.getElementById(id);
     let config = null;
     let courses = [];
+    let pageSettings = {};
 
     function showAlert(msg, type = 'error') {
       $('alertBox').textContent = msg;
@@ -256,7 +257,14 @@
       const c = courses.find(x => x.id === $('course').value);
       const paise = c ? c.feePaise : 100;
       $('feeDisplay').textContent = '₹' + (paise / 100).toFixed(paise % 100 === 0 ? 0 : 2);
-      $('payBtn').textContent = 'Pay ' + $('feeDisplay').textContent + ' with Razorpay';
+      if (config && config.paymentEnabled) {
+        $('payBtn').textContent = 'Pay ' + $('feeDisplay').textContent + ' with Razorpay';
+        $('payNote').textContent = "You will be redirected to Razorpay's secure checkout. No card details are stored here.";
+      } else {
+        $('payBtn').textContent = 'Submit Registration';
+        $('payNote').textContent = 'Your details will be saved. Online payment will be enabled soon.';
+        $('checkPaymentBtn').classList.add('hidden');
+      }
     }
 
     async function loadInitial() {
@@ -266,25 +274,24 @@
         ]);
         config = await cfgRes.json();
         courses = (await courseRes.json()).courses || [];
-        const settings = await settingsRes.json();
-        if (settings.programTitle) $('programTitleDisplay').textContent = settings.programTitle;
-        if (settings.programDesc) $('programDescDisplay').textContent = settings.programDesc;
-        if (settings.classTime) $('classTimeDisplay').textContent = settings.classTime;
-        if (settings.classDesc) $('classDescDisplay').textContent = settings.classDesc;
-        if (settings.confirmationMessage) $('successMessage').textContent = settings.confirmationMessage;
+        pageSettings = await settingsRes.json();
+        if (pageSettings.programTitle) $('programTitleDisplay').textContent = pageSettings.programTitle;
+        if (pageSettings.programDesc) $('programDescDisplay').textContent = pageSettings.programDesc;
+        if (pageSettings.classTime) $('classTimeDisplay').textContent = pageSettings.classTime;
+        if (pageSettings.classDesc) $('classDescDisplay').textContent = pageSettings.classDesc;
 
         const sel = $('course');
         sel.innerHTML = '<option value="">Select a course</option>' +
           courses.map(c => `<option value="${escapeAttr(c.id)}">${escapeHtml(c.name)} — ₹${formatRupees(c.feePaise)}</option>`).join('');
         updateFeeDisplay();
 
-        if (!config.paymentConfigured) {
+        if (config.paymentEnabled && !config.paymentConfigured) {
           showAlert('Payment gateway is not configured on the server yet. Ask the admin to set RAZORPAY_KEY_SECRET.', 'info');
         }
         if (courses.length === 0) {
           showAlert('No courses are available yet. Please add one in the Admin Panel.', 'info');
         }
-        $('payBtn').disabled = !config.paymentConfigured || courses.length === 0;
+        $('payBtn').disabled = courses.length === 0 || (config.paymentEnabled && !config.paymentConfigured);
       } catch (err) {
         showAlert('Could not load courses from the server. Please refresh.');
       }
@@ -343,13 +350,18 @@
       activeOrderId = null;
     }
 
-    function showSuccess(values, paymentId) {
+    function showSuccess(values, paymentId, registrationOnly) {
       finished = true;
       closeCheckout();
+      $('successTitle').textContent = registrationOnly ? 'Registration submitted!' : 'Payment verified!';
+      $('successMessage').textContent = registrationOnly
+        ? (pageSettings.registrationMessage || 'Thank you! Your registration details have been saved.')
+        : (pageSettings.confirmationMessage || 'Thank you! Your payment is verified.');
       $('s-name').textContent = values.name;
       $('s-email').textContent = values.email;
       $('s-course').textContent = values.courseName;
       $('s-payment').textContent = paymentId || '—';
+      $('s-payment-row').classList.toggle('hidden', Boolean(registrationOnly));
       $('formArea').style.display = 'none';
       $('successArea').classList.add('show');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -443,14 +455,6 @@
       e.preventDefault();
       clearAlert();
       if (!validate()) return;
-      if (!config || !config.paymentConfigured) {
-        showAlert('Razorpay is not configured on this server yet.');
-        return;
-      }
-      if (typeof Razorpay === 'undefined') {
-        showAlert('Could not load Razorpay checkout. Check your internet connection and try again.');
-        return;
-      }
 
       currentValues = {
         name: $('name').value.trim(),
@@ -461,6 +465,36 @@
         courseName: courses.find(c => c.id === $('course').value).name,
       };
       finished = false;
+
+      // Payment disconnected: save registration details only (no Razorpay checkout)
+      if (!config || !config.paymentEnabled) {
+        $('payBtn').disabled = true;
+        $('payBtn').textContent = 'Submitting...';
+        try {
+          const res = await fetch('/api/registrations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(currentValues),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) throw new Error(data.error || 'Could not save registration');
+          showSuccess(currentValues, null, true);
+        } catch (err) {
+          showAlert(err.message);
+          $('payBtn').disabled = false;
+          updateFeeDisplay();
+        }
+        return;
+      }
+
+      if (!config.paymentConfigured) {
+        showAlert('Razorpay is not configured on this server yet.');
+        return;
+      }
+      if (typeof Razorpay === 'undefined') {
+        showAlert('Could not load Razorpay checkout. Check your internet connection and try again.');
+        return;
+      }
 
       $('payBtn').disabled = true;
       $('payBtn').textContent = 'Starting payment...';

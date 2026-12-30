@@ -70,7 +70,11 @@ Open:
 - Sign in at `/admin.html` with `ADMIN_PASSWORD`.
 - **Registrations**: search/filter, change status (Pending / Confirmed / Rejected), add notes, delete, export CSV. Only payments whose Razorpay signature verified successfully are marked `PAID`.
 - **Courses**: add a course, rename it, change fee, or hide/delete it. The public registration page loads its course list live from `/api/courses`, so changes appear immediately. Past registrations keep the course name they signed up with.
-- **Settings**: edit the two highlight blocks on the public page (program heading + description, class timing heading + description), class meeting link, and the message shown after payment.
+- **Settings**: edit the two highlight blocks on the public page (program heading + description, class timing heading + description), class meeting link, the registration confirmation message (when payments are off), the post-payment confirmation message, and the **Enable Razorpay online payments** toggle.
+
+### Disconnecting / reconnecting Razorpay checkout
+Online payment is **OFF by default**. In that mode the form saves registrations directly via `POST /api/registrations` (shown as `PENDING` in the admin panel) and never opens Razorpay Checkout or creates an order.
+After your domain is approved in Razorpay Dashboard, open **Admin Panel → Settings**, tick **Enable Razorpay online payments**, and click **Save Settings**. The form immediately switches to Razorpay checkout again — no code change or redeploy needed. Untick it anytime to disconnect payment again.
 
 ## 5. Payment flow (security notes)
 

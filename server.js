@@ -55,7 +55,9 @@ const DEFAULT_SETTINGS = {
   classTime: '7 PM – 8 PM',
   classDesc: 'Evening timings that fit around your college schedule.',
   classLink: '',
+  paymentEnabled: false,
   confirmationMessage: 'Thank you! Your payment is verified. We will email you once your registration is confirmed.',
+  registrationMessage: 'Thank you! Your registration details have been saved. We will contact you soon with payment and class details.',
 };
 
 async function initStorage() {
@@ -424,10 +426,12 @@ async function handle(req, res) {
   }
 
   if (method === 'GET' && pathname === '/api/config') {
+    const s = await Store.getSettings();
     return send(res, 200, {
       keyId: RAZORPAY_KEY_ID,
       mode: paymentMode,
       paymentConfigured,
+      paymentEnabled: Boolean(paymentConfigured && s.paymentEnabled === true),
       adminEmail: CEO_EMAIL,
     });
   }
@@ -443,32 +447,85 @@ async function handle(req, res) {
       programDesc: s.programDesc,
       classTime: s.classTime,
       classDesc: s.classDesc,
+      paymentEnabled: Boolean(paymentConfigured && s.paymentEnabled === true),
       confirmationMessage: s.confirmationMessage,
+      registrationMessage: s.registrationMessage,
     });
   }
 
-  // Create Razorpay order
-  if (method === 'POST' && pathname === '/api/orders') {
-    if (!paymentConfigured) {
-      return send(res, 503, {
-        error: 'Razorpay is not configured on this server. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET environment variables.',
-      });
-    }
-    const body = await readBody(req);
+  // Shared validation for public registration submission
+  async function parseRegistration(body) {
     const name = clean(body.name, 80);
     const email = clean(body.email, 120).toLowerCase();
     const phone = clean(body.phone, 20);
     const year = clean(body.year, 40);
     const courseId = clean(body.courseId, 80);
 
-    if (name.length < 2) return send(res, 400, { error: 'Please enter your full name.' });
-    if (!validEmail(email)) return send(res, 400, { error: 'Please enter a valid email address.' });
-    if (!year) return send(res, 400, { error: 'Please select your year of studying.' });
+    if (name.length < 2) return { error: 'Please enter your full name.' };
+    if (!validEmail(email)) return { error: 'Please enter a valid email address.' };
+    if (!year) return { error: 'Please select your year of studying.' };
 
     const course = await Store.getCourse(courseId);
-    if (!course || course.active === false) return send(res, 400, { error: 'Please select a valid course.' });
+    if (!course || course.active === false) return { error: 'Please select a valid course.' };
 
-    const amountPaise = Number.isInteger(course.feePaise) && course.feePaise >= 100 ? course.feePaise : 100;
+    return {
+      name,
+      email,
+      phone,
+      year,
+      courseId: course.id,
+      courseName: course.name,
+      amountPaise: Number.isInteger(course.feePaise) && course.feePaise >= 100 ? course.feePaise : 100,
+    };
+  }
+
+  // Save registration details without starting Razorpay checkout
+  if (method === 'POST' && pathname === '/api/registrations') {
+    const s = await Store.getSettings();
+    if (s.paymentEnabled === true) {
+      return send(res, 403, { error: 'Online payment is enabled. Please complete payment to register.' });
+    }
+    const body = await readBody(req);
+    const parsed = await parseRegistration(body);
+    if (parsed.error) return send(res, 400, { error: parsed.error });
+
+    const reg = {
+      id: crypto.randomUUID(),
+      ...parsed,
+      currency: 'INR',
+      orderId: null,
+      paymentId: null,
+      signature: null,
+      status: 'PENDING',
+      adminStatus: 'Pending',
+      notes: '',
+      createdAt: new Date().toISOString(),
+      paidAt: null,
+    };
+    await Store.addRegistration(reg);
+    return send(res, 200, {
+      ok: true,
+      registrationId: reg.id,
+      courseName: reg.courseName,
+      message: s.registrationMessage,
+    });
+  }
+
+  // Create Razorpay order
+  if (method === 'POST' && pathname === '/api/orders') {
+    const s = await Store.getSettings();
+    if (s.paymentEnabled !== true) {
+      return send(res, 403, { error: 'Online payment is currently disabled. Please submit your registration details.' });
+    }
+    if (!paymentConfigured) {
+      return send(res, 503, {
+        error: 'Razorpay is not configured on this server. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET environment variables.',
+      });
+    }
+    const body = await readBody(req);
+    const parsed = await parseRegistration(body);
+    if (parsed.error) return send(res, 400, { error: parsed.error });
+    const { name, email, phone, year, courseId, courseName, amountPaise } = parsed;
     const id = crypto.randomUUID();
     const receipt = 'dsa_' + Date.now().toString(36) + '_' + id.slice(0, 8);
 
@@ -476,7 +533,7 @@ async function handle(req, res) {
     try {
       order = await createRazorpayOrder(amountPaise, receipt, {
         registration_id: id,
-        course: course.name,
+        course: courseName,
         email,
       });
     } catch (err) {
@@ -490,8 +547,8 @@ async function handle(req, res) {
       email,
       phone,
       year,
-      courseId: course.id,
-      courseName: course.name,
+      courseId,
+      courseName,
       amountPaise,
       currency: 'INR',
       orderId: order.id,
@@ -511,7 +568,7 @@ async function handle(req, res) {
       currency: 'INR',
       keyId: RAZORPAY_KEY_ID,
       registrationId: id,
-      courseName: course.name,
+      courseName,
     });
   }
 
@@ -728,7 +785,9 @@ async function handle(req, res) {
       if (body.classTime !== undefined) patch.classTime = clean(body.classTime, 80);
       if (body.classDesc !== undefined) patch.classDesc = clean(body.classDesc, 200);
       if (body.classLink !== undefined) patch.classLink = clean(body.classLink, 500);
+      if (body.paymentEnabled !== undefined) patch.paymentEnabled = body.paymentEnabled === true;
       if (body.confirmationMessage !== undefined) patch.confirmationMessage = clean(body.confirmationMessage, 500);
+      if (body.registrationMessage !== undefined) patch.registrationMessage = clean(body.registrationMessage, 500);
       await Store.saveSettings(patch);
       return send(res, 200, { ok: true, settings: await Store.getSettings() });
     }

@@ -25,6 +25,7 @@ try {
 const PORT = Number(process.env.PORT || 3000);
 const RAZORPAY_KEY_ID = (process.env.RAZORPAY_KEY_ID || 'rzp_live_TgdmsHZApPXErX').trim();
 const RAZORPAY_KEY_SECRET = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+const RAZORPAY_WEBHOOK_SECRET = (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim();
 const ADMIN_PASSWORD = (process.env.ADMIN_PASSWORD || '').trim();
 const MONGODB_URI = (process.env.MONGODB_URI || '').trim();
 const CEO_EMAIL = (process.env.CEO_EMAIL || 'marchub2026@gmail.com').trim();
@@ -110,8 +111,20 @@ function persistFile() {
   // Serialize writes so concurrent requests never corrupt the JSON file.
   writeChain = writeChain.then(async () => {
     const tmp = DATA_FILE + '.tmp';
-    await fsp.writeFile(tmp, JSON.stringify(fileData, null, 2), 'utf8');
-    await fsp.rename(tmp, DATA_FILE);
+    const content = JSON.stringify(fileData, null, 2);
+    await fsp.writeFile(tmp, content, 'utf8');
+    try {
+      await fsp.rename(tmp, DATA_FILE);
+    } catch (err) {
+      // OneDrive / antivirus can briefly lock the target on Windows
+      await new Promise(r => setTimeout(r, 80));
+      try {
+        await fsp.rename(tmp, DATA_FILE);
+      } catch (_) {
+        await fsp.writeFile(DATA_FILE, content, 'utf8');
+        await fsp.unlink(tmp).catch(() => {});
+      }
+    }
   });
   return writeChain;
 }
@@ -239,7 +252,7 @@ function send(res, status, data, isJson = true) {
   res.end(body);
 }
 
-function readBody(req) {
+function readRawBody(req) {
   return new Promise((resolve, reject) => {
     let data = '';
     req.on('data', chunk => {
@@ -249,13 +262,16 @@ function readBody(req) {
         req.destroy();
       }
     });
-    req.on('end', () => {
-      if (!data) return resolve({});
-      try { resolve(JSON.parse(data)); }
-      catch (_) { reject(new Error('Invalid JSON body')); }
-    });
+    req.on('end', () => resolve(data));
     req.on('error', reject);
   });
+}
+
+async function readBody(req) {
+  const raw = await readRawBody(req);
+  if (!raw) return {};
+  try { return JSON.parse(raw); }
+  catch (_) { throw new Error('Invalid JSON body'); }
 }
 
 function signToken() {
@@ -317,6 +333,39 @@ async function createRazorpayOrder(amountPaise, receipt, notes) {
     throw new Error(json.error && json.error.description ? json.error.description : 'Razorpay order creation failed (' + response.status + ')');
   }
   return json;
+}
+
+// Check Razorpay's server-side payment status for an order.
+// Used when Checkout's browser callback never fires (e.g. UPI QR / scanner stays open).
+async function fetchRazorpayPayment(orderId) {
+  const auth = Buffer.from(RAZORPAY_KEY_ID + ':' + RAZORPAY_KEY_SECRET).toString('base64');
+  const res = await fetch('https://api.razorpay.com/v1/payments?order_id=' + encodeURIComponent(orderId), {
+    headers: { 'Authorization': 'Basic ' + auth },
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(json.error && json.error.description ? json.error.description : 'Razorpay status check failed (' + res.status + ')');
+  }
+  const items = Array.isArray(json.items) ? json.items : [];
+  return items.find(p => p.status === 'captured' || p.status === 'authorized') || null;
+}
+
+function safeEqualHex(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const x = Buffer.from(a, 'utf8');
+  const y = Buffer.from(b, 'utf8');
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+}
+
+async function markRegistrationPaid(reg, paymentId, signature) {
+  if (reg.status === 'PAID') return reg;
+  await Store.updateRegistration(reg.id, {
+    status: 'PAID',
+    paymentId: paymentId || null,
+    signature: signature || reg.signature || null,
+    paidAt: new Date().toISOString(),
+  });
+  return { ...reg, status: 'PAID', paymentId };
 }
 
 const MIME = {
@@ -480,25 +529,65 @@ async function handle(req, res) {
     const expected = crypto.createHmac('sha256', RAZORPAY_KEY_SECRET)
       .update(orderId + '|' + paymentId)
       .digest('hex');
-    const a = Buffer.from(signature, 'utf8');
-    const b = Buffer.from(expected, 'utf8');
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    if (!safeEqualHex(signature, expected)) {
       return send(res, 400, { error: 'Payment signature verification failed.' });
     }
 
     const reg = await Store.getRegistrationByOrder(orderId);
     if (!reg) return send(res, 404, { error: 'Registration for this order was not found.' });
     if (reg.status === 'PAID') {
-      return send(res, 200, { ok: true, registrationId: reg.id, alreadyVerified: true });
+      return send(res, 200, { ok: true, registrationId: reg.id, paymentId: reg.paymentId, alreadyVerified: true });
     }
 
-    await Store.updateRegistration(reg.id, {
-      status: 'PAID',
-      paymentId,
-      signature,
-      paidAt: new Date().toISOString(),
-    });
-    return send(res, 200, { ok: true, registrationId: reg.id });
+    await markRegistrationPaid(reg, paymentId, signature);
+    return send(res, 200, { ok: true, registrationId: reg.id, paymentId });
+  }
+
+  // Reconcile payment status from Razorpay's server-side Payments API.
+  // Fixes the case where UPI / QR checkout shows "scanner" after payment without firing the browser callback.
+  if (method === 'POST' && pathname === '/api/verify-order') {
+    if (!paymentConfigured) return send(res, 503, { error: 'Razorpay is not configured.' });
+    const body = await readBody(req);
+    const orderId = clean(body.orderId, 80);
+    if (!/^order_[A-Za-z0-9]+$/.test(orderId)) {
+      return send(res, 400, { error: 'Invalid order ID.' });
+    }
+    const reg = await Store.getRegistrationByOrder(orderId);
+    if (!reg) return send(res, 404, { error: 'Registration for this order was not found.' });
+    if (reg.status === 'PAID') {
+      return send(res, 200, { ok: true, paid: true, registrationId: reg.id, paymentId: reg.paymentId, alreadyVerified: true });
+    }
+    try {
+      const payment = await fetchRazorpayPayment(orderId);
+      if (!payment) {
+        return send(res, 200, { ok: false, paid: false, message: 'Payment not received yet.' });
+      }
+      await markRegistrationPaid(reg, payment.id, null);
+      return send(res, 200, { ok: true, paid: true, registrationId: reg.id, paymentId: payment.id });
+    } catch (err) {
+      console.error('Razorpay status check failed:', err.message);
+      return send(res, 502, { error: 'Could not check payment status with Razorpay. Please try again shortly.' });
+    }
+  }
+
+  // Optional Razorpay webhook (set RAZORPAY_WEBHOOK_SECRET in Razorpay Dashboard -> Webhooks)
+  if (method === 'POST' && pathname === '/api/razorpay/webhook') {
+    const raw = await readRawBody(req);
+    if (RAZORPAY_WEBHOOK_SECRET) {
+      const expected = crypto.createHmac('sha256', RAZORPAY_WEBHOOK_SECRET).update(raw).digest('hex');
+      if (!safeEqualHex(req.headers['x-razorpay-signature'], expected)) {
+        return send(res, 400, { error: 'Invalid webhook signature.' });
+      }
+    }
+    let payload;
+    try { payload = JSON.parse(raw); } catch (_) { return send(res, 400, { error: 'Invalid payload.' }); }
+    const event = payload.event || '';
+    const entity = payload.payload && payload.payload.payment && payload.payload.payment.entity;
+    if ((event === 'payment.captured' || event === 'order.paid') && entity && entity.order_id) {
+      const reg = await Store.getRegistrationByOrder(entity.order_id);
+      if (reg) await markRegistrationPaid(reg, entity.id, null);
+    }
+    return send(res, 200, { ok: true });
   }
 
   // ---- ADMIN ----

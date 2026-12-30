@@ -125,6 +125,7 @@
       font-weight: 700; font-size: .88rem; cursor: pointer;
     }
     .btn-outline:hover { border-color: var(--accent); background: rgba(30,58,95,.04); }
+    .hidden { display: none !important; }
     footer { max-width: 1060px; margin: 3rem auto 0; padding-top: 1.5rem; border-top: 1px solid var(--border); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; font-size: .8rem; color: var(--muted); }
     footer a { color: var(--accent); font-weight: 600; }
     @media (max-width: 860px) { .layout { grid-template-columns: 1fr; gap: 2rem; } .nav-tag { display: none; } }
@@ -209,6 +210,7 @@
             </div>
 
             <button type="submit" class="btn-pay" id="payBtn">Pay with Razorpay</button>
+            <button type="button" class="btn-outline hidden" id="checkPaymentBtn" style="width:100%;margin-top:.75rem;">Already paid? Check payment status</button>
             <p class="note">You will be redirected to Razorpay's secure checkout. No card details are stored here.</p>
           </form>
         </div>
@@ -323,7 +325,27 @@
     });
     $('course').addEventListener('change', updateFeeDisplay);
 
+    let activeOrderId = null;
+    let activeRzp = null;
+    let pollTimer = null;
+    let pollCount = 0;
+    let finished = false;
+    let currentValues = null;
+
+    function stopPolling() {
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    }
+    function closeCheckout() {
+      stopPolling();
+      $('checkPaymentBtn').classList.add('hidden');
+      try { if (activeRzp) activeRzp.close(); } catch (_) {}
+      activeRzp = null;
+      activeOrderId = null;
+    }
+
     function showSuccess(values, paymentId) {
+      finished = true;
+      closeCheckout();
       $('s-name').textContent = values.name;
       $('s-email').textContent = values.email;
       $('s-course').textContent = values.courseName;
@@ -333,7 +355,48 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    // Ask the server to check Razorpay's Payments API for this order.
+    // This confirms payment even when Checkout's scanner stays open after a UPI payment.
+    async function verifyOrderStatus(values, isManual) {
+      if (!activeOrderId || finished) return false;
+      try {
+        const res = await fetch('/api/verify-order', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId: activeOrderId }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok && data.paid) {
+          showSuccess(values, data.paymentId);
+          return true;
+        }
+        if (isManual) {
+          showAlert(data.message || 'Payment not received yet. Please wait a few seconds and check again.', 'info');
+        }
+      } catch (err) {
+        if (isManual) showAlert('Could not check payment status right now: ' + err.message);
+      }
+      return false;
+    }
+
+    function startStatusPolling(values) {
+      stopPolling();
+      pollCount = 0;
+      pollTimer = setInterval(async () => {
+        if (finished) { stopPolling(); return; }
+        pollCount++;
+        const ok = await verifyOrderStatus(values, false);
+        if (ok || pollCount >= 24) {
+          stopPolling();
+          if (!ok && !finished) {
+            showAlert('Payment is still processing. If you already paid, click "Already paid? Check payment status" or contact the admin with order ID ' + activeOrderId, 'info');
+          }
+        }
+      }, 5000);
+    }
+
     async function verifyPayment(response, values) {
+      if (finished) return;
       try {
         const res = await fetch('/api/verify', {
           method: 'POST',
@@ -344,14 +407,23 @@
             razorpay_signature: response.razorpay_signature,
           }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.ok) throw new Error(data.error || 'Payment verification failed');
-        showSuccess(values, response.razorpay_payment_id);
+        showSuccess(values, response.razorpay_payment_id || data.paymentId);
       } catch (err) {
-        clearAlert();
-        showAlert('Payment was completed but verification failed: ' + err.message + '. Please contact the admin with your payment ID ' + response.razorpay_payment_id);
+        const ok = await verifyOrderStatus(values, true);
+        if (!ok) {
+          showAlert('Payment was completed but verification failed: ' + err.message + '. Please contact the admin with your payment ID ' + response.razorpay_payment_id);
+        }
       }
     }
+
+    $('checkPaymentBtn').addEventListener('click', () => {
+      if (!activeOrderId || finished) return;
+      clearAlert();
+      showAlert('Checking payment status with Razorpay...', 'info');
+      verifyOrderStatus(currentValues, true);
+    });
 
     $('regForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -366,7 +438,7 @@
         return;
       }
 
-      const values = {
+      currentValues = {
         name: $('name').value.trim(),
         email: $('email').value.trim(),
         phone: $('phone').value.replace(/\D/g, ''),
@@ -374,6 +446,7 @@
         courseId: $('course').value,
         courseName: courses.find(c => c.id === $('course').value).name,
       };
+      finished = false;
 
       $('payBtn').disabled = true;
       $('payBtn').textContent = 'Starting payment...';
@@ -382,10 +455,11 @@
         const res = await fetch('/api/orders', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(values),
+          body: JSON.stringify(currentValues),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Could not create payment order');
+        activeOrderId = data.orderId;
 
         const options = {
           key: data.keyId,
@@ -394,22 +468,28 @@
           name: 'marchub',
           description: data.courseName,
           order_id: data.orderId,
-          prefill: { name: values.name, email: values.email, contact: values.phone },
+          prefill: { name: currentValues.name, email: currentValues.email, contact: currentValues.phone },
           theme: { color: '#1e3a5f' },
-          handler: function (response) { verifyPayment(response, values); },
+          handler: function (response) { verifyPayment(response, currentValues); },
           modal: {
             ondismiss: function () {
               $('payBtn').disabled = false;
               updateFeeDisplay();
+              $('checkPaymentBtn').classList.remove('hidden');
             },
           },
         };
-        const rzp = new Razorpay(options);
-        rzp.on('payment.failed', function (resp) {
+        activeRzp = new Razorpay(options);
+        activeRzp.on('payment.failed', function (resp) {
+          stopPolling();
+          $('payBtn').disabled = false;
+          updateFeeDisplay();
           showAlert('Payment failed: ' + (resp.error && resp.error.description ? resp.error.description : 'Please try again.'));
         });
-        rzp.open();
+        activeRzp.open();
         $('payBtn').textContent = 'Complete payment in Razorpay...';
+        $('checkPaymentBtn').classList.remove('hidden');
+        startStatusPolling(currentValues);
       } catch (err) {
         showAlert(err.message);
         $('payBtn').disabled = false;
@@ -418,6 +498,9 @@
     });
 
     $('anotherBtn').addEventListener('click', () => {
+      closeCheckout();
+      finished = false;
+      currentValues = null;
       $('regForm').reset();
       $('successArea').classList.remove('show');
       $('formArea').style.display = '';

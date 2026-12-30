@@ -80,6 +80,14 @@ Open:
 4. Browser calls `POST /api/verify`. Server recomputes `HMAC-SHA256(order_id + "|" + payment_id, secret)` and compares with `timingSafeEqual`. Only on a match is the registration marked `PAID`.
 5. Admin endpoints require a 24-hour HMAC-signed bearer token; the password is never sent to the browser.
 
+### If Razorpay checkout stays on the UPI / QR scanner after payment
+Some UPI/QR payments complete on the server but Razorpay's browser callback doesn't fire, leaving the scanner open. This app handles that in three ways:
+- `POST /api/verify-order` queries Razorpay's `GET /v1/payments?order_id=...` API and marks the registration `PAID` as soon as the payment is `captured`.
+- The page polls this endpoint every 5 seconds while checkout is open and automatically closes the scanner and shows the success screen once payment is captured.
+- An **"Already paid? Check payment status"** button lets the student manually reconcile at any time.
+
+Optional webhook for extra reliability: in Razorpay Dashboard → **Webhooks**, add `https://<your-service>.onrender.com/api/razorpay/webhook` for `payment.captured` and `order.paid` events, set a webhook secret, and set `RAZORPAY_WEBHOOK_SECRET` in your server env vars.
+
 ## 6. Verify deployment
 
 - `GET https://your-url/api/health` → `paymentConfigured: true`, `adminPasswordSet: true`, `storage: "mongodb"` (or `"file"`).

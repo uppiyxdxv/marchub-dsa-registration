@@ -49,7 +49,10 @@ const DEFAULT_COURSES = [
 ];
 
 const DEFAULT_SETTINGS = {
+  programTitle: '2-Week Program',
+  programDesc: 'Structured sessions that build strong fundamentals fast.',
   classTime: '7 PM – 8 PM',
+  classDesc: 'Evening timings that fit around your college schedule.',
   classLink: '',
   confirmationMessage: 'Thank you! Your payment is verified. We will email you once your registration is confirmed.',
 };
@@ -386,7 +389,13 @@ async function handle(req, res) {
 
   if (method === 'GET' && pathname === '/api/settings') {
     const s = await Store.getSettings();
-    return send(res, 200, { classTime: s.classTime, confirmationMessage: s.confirmationMessage });
+    return send(res, 200, {
+      programTitle: s.programTitle,
+      programDesc: s.programDesc,
+      classTime: s.classTime,
+      classDesc: s.classDesc,
+      confirmationMessage: s.confirmationMessage,
+    });
   }
 
   // Create Razorpay order
@@ -611,7 +620,10 @@ async function handle(req, res) {
     if (method === 'PUT' && pathname === '/api/admin/settings') {
       const body = await readBody(req);
       const patch = {};
+      if (body.programTitle !== undefined) patch.programTitle = clean(body.programTitle, 80);
+      if (body.programDesc !== undefined) patch.programDesc = clean(body.programDesc, 200);
       if (body.classTime !== undefined) patch.classTime = clean(body.classTime, 80);
+      if (body.classDesc !== undefined) patch.classDesc = clean(body.classDesc, 200);
       if (body.classLink !== undefined) patch.classLink = clean(body.classLink, 500);
       if (body.confirmationMessage !== undefined) patch.confirmationMessage = clean(body.confirmationMessage, 500);
       await Store.saveSettings(patch);

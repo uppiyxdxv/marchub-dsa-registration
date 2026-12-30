@@ -150,8 +150,8 @@
           Evening classes, hands-on practice, and <strong>internships for the best learners</strong>.
         </p>
         <div class="highlights">
-          <div class="hi"><div class="hi-icon">📅</div><div><h4>2-Week Program</h4><p>Structured sessions that build strong fundamentals fast.</p></div></div>
-          <div class="hi"><div class="hi-icon">⏰</div><div><h4 id="classTimeDisplay">7 PM – 8 PM</h4><p>Evening timings that fit around your college schedule.</p></div></div>
+          <div class="hi"><div class="hi-icon">📅</div><div><h4 id="programTitleDisplay">2-Week Program</h4><p id="programDescDisplay">Structured sessions that build strong fundamentals fast.</p></div></div>
+          <div class="hi"><div class="hi-icon">⏰</div><div><h4 id="classTimeDisplay">7 PM – 8 PM</h4><p id="classDescDisplay">Evening timings that fit around your college schedule.</p></div></div>
           <div class="hi"><div class="hi-icon">💼</div><div><h4>Internships for Best Learners</h4><p>Top performers get internship opportunities at marchub.</p></div></div>
           <div class="hi"><div class="hi-icon">🔒</div><div><h4>Secure Payment</h4><p>Pay the entry fee safely through Razorpay. Receipt is saved instantly.</p></div></div>
         </div>
@@ -265,7 +265,10 @@
         config = await cfgRes.json();
         courses = (await courseRes.json()).courses || [];
         const settings = await settingsRes.json();
+        if (settings.programTitle) $('programTitleDisplay').textContent = settings.programTitle;
+        if (settings.programDesc) $('programDescDisplay').textContent = settings.programDesc;
         if (settings.classTime) $('classTimeDisplay').textContent = settings.classTime;
+        if (settings.classDesc) $('classDescDisplay').textContent = settings.classDesc;
         if (settings.confirmationMessage) $('successMessage').textContent = settings.confirmationMessage;
 
         const sel = $('course');

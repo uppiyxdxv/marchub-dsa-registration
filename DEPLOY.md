@@ -70,7 +70,7 @@ Open:
 - Sign in at `/admin.html` with `ADMIN_PASSWORD`.
 - **Registrations**: search/filter, change status (Pending / Confirmed / Rejected), add notes, delete, export CSV. Only payments whose Razorpay signature verified successfully are marked `PAID`.
 - **Courses**: add a course, rename it, change fee, or hide/delete it. The public registration page loads its course list live from `/api/courses`, so changes appear immediately. Past registrations keep the course name they signed up with.
-- **Settings**: edit class timing, class meeting link, and the message shown after payment.
+- **Settings**: edit the two highlight blocks on the public page (program heading + description, class timing heading + description), class meeting link, and the message shown after payment.
 
 ## 5. Payment flow (security notes)
 

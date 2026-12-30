@@ -212,9 +212,12 @@
         <div class="alert" id="settingsAlert"></div>
         <form id="settingsForm">
           <div class="form-grid">
-            <div class="field"><label>Class Timing</label><input id="setTime" placeholder="7 PM – 8 PM" /></div>
-            <div class="field"><label>Class Meeting Link</label><input id="setLink" placeholder="https://meet.google.com/..." /></div>
+            <div class="field"><label>Program Heading (1st highlight)</label><input id="setProgramTitle" placeholder="2-Week Program" /></div>
+            <div class="field"><label>Program Description</label><input id="setProgramDesc" placeholder="Structured sessions that build strong fundamentals fast." /></div>
+            <div class="field"><label>Class Timing Heading (2nd highlight)</label><input id="setTime" placeholder="7 PM – 8 PM" /></div>
+            <div class="field"><label>Class Timing Description</label><input id="setClassDesc" placeholder="Evening timings that fit around your college schedule." /></div>
           </div>
+          <div class="field" style="margin-top:1rem;"><label>Class Meeting Link</label><input id="setLink" placeholder="https://meet.google.com/..." /></div>
           <div class="field" style="margin-top:1rem;"><label>Confirmation Message (shown after successful payment)</label><textarea id="setMsg" rows="3"></textarea></div>
           <button type="submit" class="btn btn-primary" style="margin-top:1rem;">Save Settings</button>
         </form>
@@ -293,7 +296,10 @@
         ]);
         registrations = r.registrations || [];
         courses = c.courses || [];
+        $('setProgramTitle').value = s.settings.programTitle || '';
+        $('setProgramDesc').value = s.settings.programDesc || '';
         $('setTime').value = s.settings.classTime || '';
+        $('setClassDesc').value = s.settings.classDesc || '';
         $('setLink').value = s.settings.classLink || '';
         $('setMsg').value = s.settings.confirmationMessage || '';
         renderStats();
@@ -480,7 +486,10 @@
         await api('/api/admin/settings', {
           method: 'PUT',
           body: JSON.stringify({
+            programTitle: $('setProgramTitle').value.trim(),
+            programDesc: $('setProgramDesc').value.trim(),
             classTime: $('setTime').value.trim(),
+            classDesc: $('setClassDesc').value.trim(),
             classLink: $('setLink').value.trim(),
             confirmationMessage: $('setMsg').value.trim(),
           }),

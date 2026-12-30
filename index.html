@@ -355,6 +355,16 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    function showPaymentFailure(msg) {
+      closeCheckout();
+      $('payBtn').disabled = false;
+      updateFeeDisplay();
+      const extra = msg && /registered website/i.test(msg)
+        ? ' Ask the admin to register this website domain (' + location.hostname + ') in Razorpay Dashboard → Settings → Business website details.'
+        : '';
+      showAlert('Payment failed: ' + (msg || 'Please try again.') + extra);
+    }
+
     // Ask the server to check Razorpay's Payments API for this order.
     // This confirms payment even when Checkout's scanner stays open after a UPI payment.
     async function verifyOrderStatus(values, isManual) {
@@ -369,6 +379,10 @@
         if (res.ok && data.ok && data.paid) {
           showSuccess(values, data.paymentId);
           return true;
+        }
+        if (res.ok && data.failed) {
+          showPaymentFailure(data.message);
+          return false;
         }
         if (isManual) {
           showAlert(data.message || 'Payment not received yet. Please wait a few seconds and check again.', 'info');
@@ -481,10 +495,7 @@
         };
         activeRzp = new Razorpay(options);
         activeRzp.on('payment.failed', function (resp) {
-          stopPolling();
-          $('payBtn').disabled = false;
-          updateFeeDisplay();
-          showAlert('Payment failed: ' + (resp.error && resp.error.description ? resp.error.description : 'Please try again.'));
+          showPaymentFailure(resp.error && resp.error.description ? resp.error.description : 'Please try again.');
         });
         activeRzp.open();
         $('payBtn').textContent = 'Complete payment in Razorpay...';

@@ -88,6 +88,14 @@ Some UPI/QR payments complete on the server but Razorpay's browser callback does
 
 Optional webhook for extra reliability: in Razorpay Dashboard → **Webhooks**, add `https://<your-service>.onrender.com/api/razorpay/webhook` for `payment.captured` and `order.paid` events, set a webhook secret, and set `RAZORPAY_WEBHOOK_SECRET` in your server env vars.
 
+### If UPI fails with "Payment blocked as website does not match registered website(s)"
+This is a **Razorpay account-level domain restriction**, not a code bug. Razorpay marks the payment `failed` (`captured: false`) and no money is debited, so the registration correctly stays `PENDING`. Fix it in your Razorpay Dashboard:
+1. Go to **Settings → Account and product settings → Business website details → App/Website URLs**.
+2. Add and get approved for your live domain: `https://marchub-dsa-registration-1.onrender.com` (and your custom domain if you use one).
+3. If it is already listed, contact Razorpay Support with the failed order ID (e.g. `order_UIGt2aMEfZP8KM`) and ask which domain was rejected.
+
+The checkout now closes the scanner automatically on `payment.failed` and shows the exact Razorpay error instead of leaving the scanner open.
+
 ## 6. Verify deployment
 
 - `GET https://your-url/api/health` → `paymentConfigured: true`, `adminPasswordSet: true`, `storage: "mongodb"` (or `"file"`).

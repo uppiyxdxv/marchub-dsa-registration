@@ -347,7 +347,7 @@ async function fetchRazorpayPayment(orderId) {
     throw new Error(json.error && json.error.description ? json.error.description : 'Razorpay status check failed (' + res.status + ')');
   }
   const items = Array.isArray(json.items) ? json.items : [];
-  return items.find(p => p.status === 'captured' || p.status === 'authorized') || null;
+  return items.find(p => p.status === 'captured' || p.status === 'authorized') || items[0] || null;
 }
 
 function safeEqualHex(a, b) {
@@ -562,8 +562,21 @@ async function handle(req, res) {
       if (!payment) {
         return send(res, 200, { ok: false, paid: false, message: 'Payment not received yet.' });
       }
-      await markRegistrationPaid(reg, payment.id, null);
-      return send(res, 200, { ok: true, paid: true, registrationId: reg.id, paymentId: payment.id });
+      if (payment.status === 'captured' || payment.status === 'authorized') {
+        await markRegistrationPaid(reg, payment.id, null);
+        return send(res, 200, { ok: true, paid: true, registrationId: reg.id, paymentId: payment.id });
+      }
+      if (payment.status === 'failed') {
+        return send(res, 200, {
+          ok: false,
+          paid: false,
+          failed: true,
+          errorCode: payment.error_code || null,
+          errorDescription: payment.error_description || 'Payment failed at Razorpay.',
+          message: payment.error_description || 'Payment failed at Razorpay.',
+        });
+      }
+      return send(res, 200, { ok: false, paid: false, message: 'Payment is processing.' });
     } catch (err) {
       console.error('Razorpay status check failed:', err.message);
       return send(res, 502, { error: 'Could not check payment status with Razorpay. Please try again shortly.' });

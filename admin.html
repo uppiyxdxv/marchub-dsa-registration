@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel — marchub DSA Registration</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f0f4f8; --card: #ffffff; --accent: #1e3a5f; --accent2: #2c5282;
+      --text: #1a202c; --muted: #718096; --border: #cbd5e0;
+      --font-display: 'Syne', sans-serif; --font-mono: 'Space Mono', monospace;
+      --radius: 12px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: var(--font-display); background: var(--bg); color: var(--text); min-height: 100vh; }
+    a { color: inherit; text-decoration: none; }
+    nav {
+      position: fixed; top: 0; left: 0; width: 100%; padding: 14px 5%;
+      background: rgba(255,255,255,.96); border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; z-index: 100;
+      backdrop-filter: blur(10px);
+    }
+    .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.4rem; color: var(--accent); letter-spacing: -.03em; }
+    .logo-mark { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; }
+    .admin-tag { font-family: var(--font-mono); font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: #dc2626; border: 1px solid #fecaca; background: #fef2f2; padding: .25rem .65rem; border-radius: 99px; }
+    .nav-actions { display: flex; align-items: center; gap: .8rem; }
+    .btn {
+      padding: .6rem 1.1rem; border-radius: 8px; border: 1px solid var(--border);
+      background: #fff; color: var(--text); font-family: var(--font-display);
+      font-size: .85rem; font-weight: 700; cursor: pointer; transition: all .2s;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-primary:hover { background: var(--accent2); color: #fff; }
+    .btn-danger { color: #dc2626; border-color: #fecaca; background: #fef2f2; }
+    .btn-danger:hover { background: #fee2e2; border-color: #f87171; color: #b91c1c; }
+    .btn-sm { padding: .35rem .7rem; font-size: .78rem; }
+    .btn:disabled { opacity: .6; cursor: not-allowed; }
+
+    main { padding: 6.5rem 5% 3rem; max-width: 1400px; margin: 0 auto; }
+
+    /* Login */
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 6rem 1rem 2rem; }
+    .login-card { width: 100%; max-width: 400px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 2rem; box-shadow: 0 8px 30px rgba(30,58,95,.08); }
+    .login-card h1 { font-size: 1.6rem; font-weight: 800; margin-bottom: .35rem; }
+    .login-card p { color: var(--muted); font-size: .88rem; margin-bottom: 1.5rem; }
+    .field { margin-bottom: 1rem; }
+    .field label { display: block; font-size: .82rem; font-weight: 700; margin-bottom: .4rem; }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: .75rem .9rem; border: 1px solid var(--border); border-radius: 9px;
+      font-family: var(--font-display); font-size: .9rem; color: var(--text); background: #fff; outline: none;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(30,58,95,.08); }
+    .alert { display: none; padding: .75rem .9rem; border-radius: 8px; font-size: .83rem; margin-bottom: 1rem; }
+    .alert.show { display: block; }
+    .alert.error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
+    .alert.ok { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+    .hidden { display: none !important; }
+
+    /* Dashboard */
+    .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+    .head h1 { font-size: 1.8rem; font-weight: 800; letter-spacing: -.03em; }
+    .head .sub { color: var(--muted); font-size: .85rem; margin-top: .2rem; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
+    .stat .n { font-size: 2rem; font-weight: 800; font-family: var(--font-mono); color: var(--accent); }
+    .stat .l { font-size: .74rem; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); margin-top: .2rem; }
+    .tabs { display: flex; gap: .5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .tab { padding: .6rem 1.2rem; border-radius: 8px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-family: var(--font-display); font-weight: 700; font-size: .85rem; cursor: pointer; }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .box { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.5rem; margin-bottom: 1.25rem; }
+    .box h2 { font-size: 1.1rem; font-weight: 800; margin-bottom: 1rem; }
+    .toolbar { display: flex; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .toolbar input, .toolbar select { padding: .65rem .85rem; border: 1px solid var(--border); border-radius: 9px; font-family: var(--font-display); font-size: .86rem; background: #fff; outline: none; min-width: 170px; }
+    .toolbar input { flex: 1; }
+    .toolbar input:focus, .toolbar select:focus { border-color: var(--accent); }
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    th { background: var(--bg); text-align: left; padding: .75rem .8rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); font-weight: 700; white-space: nowrap; }
+    td { padding: .7rem .8rem; border-top: 1px solid var(--border); vertical-align: middle; }
+    tr:hover td { background: #f8fafc; }
+    .pill { display: inline-block; padding: .2rem .6rem; border-radius: 99px; font-size: .72rem; font-weight: 700; white-space: nowrap; }
+    .pill.paid { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+    .pill.pending { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+    .pill.confirmed { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+    .pill.rejected { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+    .row-input { width: 100%; min-width: 110px; padding: .35rem .5rem; border: 1px solid var(--border); border-radius: 6px; font-family: var(--font-display); font-size: .8rem; background: #fff; }
+    .row-input:focus { border-color: var(--accent); outline: none; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; }
+    .mono { font-family: var(--font-mono); font-size: .78rem; }
+    .muted { color: var(--muted); }
+    .empty { text-align: center; padding: 2rem; color: var(--muted); font-size: .9rem; }
+    @media (max-width: 640px) { main { padding: 5.5rem 3% 2rem; } .head h1 { font-size: 1.45rem; } }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <div class="logo"><div class="logo-mark">M</div><span>marchub</span><span class="admin-tag">Admin</span></div>
+    <div class="nav-actions">
+      <a href="index.html" class="btn btn-sm">View Website</a>
+      <button class="btn btn-sm hidden" id="logoutBtn">Logout</button>
+    </div>
+  </nav>
+
+  <!-- LOGIN -->
+  <div class="login-wrap" id="loginView">
+    <div class="login-card">
+      <h1>Admin Login</h1>
+      <p>Sign in to manage registrations and courses.</p>
+      <div class="alert" id="loginAlert" role="alert"></div>
+      <form id="loginForm">
+        <div class="field">
+          <label for="adminPass">Admin Password</label>
+          <input id="adminPass" type="password" placeholder="Enter admin password" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;padding:.85rem;" id="loginBtn">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <main id="dashView" class="hidden">
+    <div class="head">
+      <div>
+        <div class="sub" style="text-transform:uppercase;letter-spacing:.1em;font-family:var(--font-mono);">marchub DSA Registration</div>
+        <h1>Admin Dashboard</h1>
+        <div class="sub">All paid registrations, course names and payment records in one place.</div>
+      </div>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;">
+        <button class="btn" id="refreshBtn">↻ Refresh</button>
+        <button class="btn btn-primary" id="exportBtn">⬇ Export CSV</button>
+      </div>
+    </div>
+
+    <div class="stats" id="stats"></div>
+    <div class="alert" id="dashAlert" role="alert"></div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="regs">Registrations</button>
+      <button class="tab" data-tab="courses">Courses</button>
+      <button class="tab" data-tab="settings">Settings</button>
+    </div>
+
+    <!-- REGISTRATIONS -->
+    <section class="panel active" id="panel-regs">
+      <div class="box">
+        <h2>Student Registrations</h2>
+        <div class="toolbar">
+          <input type="text" id="regSearch" placeholder="Search name, email, phone, course, payment ID..." />
+          <select id="regStatusFilter">
+            <option value="">All payment statuses</option>
+            <option value="PAID">Paid</option>
+            <option value="PENDING">Pending</option>
+          </select>
+          <select id="regAdminFilter">
+            <option value="">All admin statuses</option>
+            <option value="Pending">Pending</option>
+            <option value="Confirmed">Confirmed</option>
+            <option value="Rejected">Rejected</option>
+          </select>
+        </div>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr>
+              <th>#</th><th>Date</th><th>Name</th><th>Email</th><th>Phone</th><th>Year</th>
+              <th>Course</th><th>Fee</th><th>Payment</th><th>Razorpay ID</th>
+              <th>Admin Status</th><th>Notes</th><th>Action</th>
+            </tr></thead>
+            <tbody id="regBody"></tbody>
+          </table>
+        </div>
+        <p class="muted mono" id="regCount" style="margin-top:.75rem;"></p>
+      </div>
+    </section>
+
+    <!-- COURSES -->
+    <section class="panel" id="panel-courses">
+      <div class="box">
+        <h2>Add New Course</h2>
+        <div class="alert" id="courseAlert"></div>
+        <form id="addCourseForm">
+          <div class="form-grid">
+            <div class="field"><label>Course Name *</label><input id="newName" placeholder="e.g. DSA Classes (2-Week)" required /></div>
+            <div class="field"><label>Fee (₹)</label><input id="newFee" type="number" min="1" step="1" value="1" required /></div>
+            <div class="field"><label>Description</label><input id="newDesc" placeholder="7 PM – 8 PM · Internships for best learners" /></div>
+          </div>
+          <button type="submit" class="btn btn-primary" style="margin-top:1rem;">+ Add Course</button>
+        </form>
+      </div>
+      <div class="box">
+        <h2>Manage Courses (rename / fee / visibility)</h2>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Course Name</th><th>Fee (₹)</th><th>Description</th><th>Active</th><th>Actions</th></tr></thead>
+            <tbody id="courseBody"></tbody>
+          </table>
+        </div>
+        <p class="muted" style="font-size:.78rem;margin-top:.75rem;">Changes appear immediately on the registration page. Renaming a course does not change past registration records.</p>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="panel" id="panel-settings">
+      <div class="box">
+        <h2>Program Settings</h2>
+        <div class="alert" id="settingsAlert"></div>
+        <form id="settingsForm">
+          <div class="form-grid">
+            <div class="field"><label>Class Timing</label><input id="setTime" placeholder="7 PM – 8 PM" /></div>
+            <div class="field"><label>Class Meeting Link</label><input id="setLink" placeholder="https://meet.google.com/..." /></div>
+          </div>
+          <div class="field" style="margin-top:1rem;"><label>Confirmation Message (shown after successful payment)</label><textarea id="setMsg" rows="3"></textarea></div>
+          <button type="submit" class="btn btn-primary" style="margin-top:1rem;">Save Settings</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const TOKEN_KEY = 'marchub_dsa_admin_token';
+    let token = localStorage.getItem(TOKEN_KEY) || '';
+    let registrations = [];
+    let courses = [];
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function alertBox(id, msg, type = 'error') {
+      const el = $(id);
+      el.textContent = msg;
+      el.className = 'alert show ' + type;
+      setTimeout(() => { el.className = 'alert'; }, 5000);
+    }
+    async function api(url, opts = {}) {
+      const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+      if (token) headers.Authorization = 'Bearer ' + token;
+      const res = await fetch(url, Object.assign({}, opts, { headers }));
+      if (res.status === 401) { logout(); throw new Error('Session expired. Please log in again.'); }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Request failed (' + res.status + ')');
+      return data;
+    }
+    function logout() {
+      token = '';
+      localStorage.removeItem(TOKEN_KEY);
+      $('dashView').classList.add('hidden');
+      $('logoutBtn').classList.add('hidden');
+      $('loginView').classList.remove('hidden');
+    }
+
+    // LOGIN
+    $('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      $('loginBtn').disabled = true;
+      $('loginAlert').className = 'alert';
+      try {
+        const data = await api('/api/admin/login', {
+          method: 'POST',
+          body: JSON.stringify({ password: $('adminPass').value }),
+        });
+        token = data.token;
+        localStorage.setItem(TOKEN_KEY, token);
+        $('adminPass').value = '';
+        await enterDashboard();
+      } catch (err) {
+        alertBox('loginAlert', err.message);
+      } finally {
+        $('loginBtn').disabled = false;
+      }
+    });
+    $('logoutBtn').addEventListener('click', logout);
+
+    async function enterDashboard() {
+      $('loginView').classList.add('hidden');
+      $('dashView').classList.remove('hidden');
+      $('logoutBtn').classList.remove('hidden');
+      await loadAll();
+    }
+
+    async function loadAll() {
+      try {
+        const [r, c, s] = await Promise.all([
+          api('/api/admin/registrations'),
+          api('/api/admin/courses'),
+          api('/api/admin/settings'),
+        ]);
+        registrations = r.registrations || [];
+        courses = c.courses || [];
+        $('setTime').value = s.settings.classTime || '';
+        $('setLink').value = s.settings.classLink || '';
+        $('setMsg').value = s.settings.confirmationMessage || '';
+        renderStats();
+        renderRegistrations();
+        renderCourses();
+      } catch (err) {
+        alertBox('dashAlert', err.message);
+      }
+    }
+
+    function renderStats() {
+      const paid = registrations.filter(r => r.status === 'PAID').length;
+      const pending = registrations.filter(r => r.status !== 'PAID').length;
+      const confirmed = registrations.filter(r => r.adminStatus === 'Confirmed').length;
+      const revenue = registrations.filter(r => r.status === 'PAID').reduce((sum, r) => sum + (r.amountPaise || 0), 0) / 100;
+      $('stats').innerHTML = [
+        ['Total Registrations', registrations.length],
+        ['Paid', paid],
+        ['Payment Pending', pending],
+        ['Confirmed', confirmed],
+        ['Collected (₹)', revenue.toFixed(0)],
+      ].map(([l, n]) => `<div class="stat"><div class="n">${esc(n)}</div><div class="l">${esc(l)}</div></div>`).join('');
+    }
+
+    function renderRegistrations() {
+      const q = $('regSearch').value.trim().toLowerCase();
+      const pf = $('regStatusFilter').value;
+      const af = $('regAdminFilter').value;
+      const rows = registrations.filter(r => {
+        if (pf && r.status !== pf) return false;
+        if (af && (r.adminStatus || 'Pending') !== af) return false;
+        if (!q) return true;
+        return [r.name, r.email, r.phone, r.year, r.courseName, r.paymentId, r.orderId]
+          .some(v => String(v || '').toLowerCase().includes(q));
+      });
+
+      $('regBody').innerHTML = rows.length === 0
+        ? '<tr><td colspan="13" class="empty">No registrations found.</td></tr>'
+        : rows.map((r, i) => {
+            const paid = r.status === 'PAID';
+            const st = r.adminStatus || 'Pending';
+            const stClass = st === 'Confirmed' ? 'confirmed' : st === 'Rejected' ? 'rejected' : 'pending';
+            const date = new Date(r.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' });
+            return `<tr>
+              <td class="muted">${i + 1}</td>
+              <td class="mono">${esc(date)}</td>
+              <td><strong>${esc(r.name)}</strong></td>
+              <td>${esc(r.email)}</td>
+              <td class="mono">${esc(r.phone || '—')}</td>
+              <td>${esc(r.year)}</td>
+              <td>${esc(r.courseName)}</td>
+              <td class="mono">₹${((r.amountPaise || 0) / 100).toFixed(0)}</td>
+              <td><span class="pill ${paid ? 'paid' : 'pending'}">${paid ? 'PAID' : 'PENDING'}</span></td>
+              <td class="mono">${esc(r.paymentId || '—')}</td>
+              <td>
+                <select class="row-input" data-status-id="${esc(r.id)}">
+                  ${['Pending', 'Confirmed', 'Rejected'].map(x => `<option ${x === st ? 'selected' : ''}>${x}</option>`).join('')}
+                </select>
+              </td>
+              <td><input class="row-input" data-notes-id="${esc(r.id)}" value="${esc(r.notes || '')}" placeholder="Add note..." /></td>
+              <td style="white-space:nowrap;">
+                <button class="btn btn-sm" data-save-id="${esc(r.id)}">Save</button>
+                <button class="btn btn-sm btn-danger" data-del-id="${esc(r.id)}">Delete</button>
+              </td>
+            </tr>`;
+          }).join('');
+      $('regCount').textContent = `Showing ${rows.length} of ${registrations.length} registrations`;
+    }
+
+    $('regSearch').addEventListener('input', renderRegistrations);
+    $('regStatusFilter').addEventListener('change', renderRegistrations);
+    $('regAdminFilter').addEventListener('change', renderRegistrations);
+
+    $('regBody').addEventListener('click', async (e) => {
+      const saveId = e.target.getAttribute('data-save-id');
+      const delId = e.target.getAttribute('data-del-id');
+      if (saveId) {
+        const statusEl = document.querySelector(`[data-status-id="${CSS.escape(saveId)}"]`);
+        const notesEl = document.querySelector(`[data-notes-id="${CSS.escape(saveId)}"]`);
+        try {
+          await api('/api/admin/registrations/' + encodeURIComponent(saveId), {
+            method: 'PATCH',
+            body: JSON.stringify({ adminStatus: statusEl.value, notes: notesEl.value }),
+          });
+          alertBox('dashAlert', 'Registration updated.', 'ok');
+          await loadAll();
+        } catch (err) { alertBox('dashAlert', err.message); }
+      }
+      if (delId) {
+        if (!confirm('Delete this registration permanently?')) return;
+        try {
+          await api('/api/admin/registrations/' + encodeURIComponent(delId), { method: 'DELETE' });
+          alertBox('dashAlert', 'Registration deleted.', 'ok');
+          await loadAll();
+        } catch (err) { alertBox('dashAlert', err.message); }
+      }
+    });
+
+    // EXPORT CSV
+    $('exportBtn').addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/admin/export.csv', { headers: { Authorization: 'Bearer ' + token } });
+        if (res.status === 401) { logout(); return; }
+        if (!res.ok) throw new Error('Export failed');
+        const blob = await res.blob();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'marchub-registrations.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(a.href);
+      } catch (err) { alertBox('dashAlert', err.message); }
+    });
+
+    // COURSES
+    function renderCourses() {
+      $('courseBody').innerHTML = courses.length === 0
+        ? '<tr><td colspan="6" class="empty">No courses yet. Add one above.</td></tr>'
+        : courses.map(c => `<tr>
+            <td class="mono muted">${esc(c.id)}</td>
+            <td><input class="row-input" data-cname="${esc(c.id)}" value="${esc(c.name)}" /></td>
+            <td><input class="row-input" style="max-width:80px;" type="number" min="1" step="1" data-cfee="${esc(c.id)}" value="${(c.feePaise || 100) / 100}" /></td>
+            <td><input class="row-input" data-cdesc="${esc(c.id)}" value="${esc(c.description || '')}" /></td>
+            <td><input type="checkbox" data-cactive="${esc(c.id)}" ${c.active !== false ? 'checked' : ''} /></td>
+            <td style="white-space:nowrap;">
+              <button class="btn btn-sm btn-primary" data-csave="${esc(c.id)}">Save</button>
+              <button class="btn btn-sm btn-danger" data-cdel="${esc(c.id)}">Delete</button>
+            </td>
+          </tr>`).join('');
+    }
+
+    $('addCourseForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await api('/api/admin/courses', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: $('newName').value.trim(),
+            feePaise: Math.round(Number($('newFee').value) * 100),
+            description: $('newDesc').value.trim(),
+          }),
+        });
+        $('addCourseForm').reset();
+        $('newFee').value = '1';
+        alertBox('courseAlert', 'Course added.', 'ok');
+        await loadAll();
+      } catch (err) { alertBox('courseAlert', err.message); }
+    });
+
+    $('courseBody').addEventListener('click', async (e) => {
+      const saveId = e.target.getAttribute('data-csave');
+      const delId = e.target.getAttribute('data-cdel');
+      if (saveId) {
+        const q = s => document.querySelector(`[${s}="${CSS.escape(saveId)}"]`);
+        try {
+          await api('/api/admin/courses/' + encodeURIComponent(saveId), {
+            method: 'PUT',
+            body: JSON.stringify({
+              name: q('data-cname').value.trim(),
+              feePaise: Math.round(Number(q('data-cfee').value) * 100),
+              description: q('data-cdesc').value.trim(),
+              active: q('data-cactive').checked,
+            }),
+          });
+          alertBox('courseAlert', 'Course updated. The website now shows the new name.', 'ok');
+          await loadAll();
+        } catch (err) { alertBox('courseAlert', err.message); }
+      }
+      if (delId) {
+        if (!confirm('Delete this course? Existing registrations keep their original course name.')) return;
+        try {
+          await api('/api/admin/courses/' + encodeURIComponent(delId), { method: 'DELETE' });
+          alertBox('courseAlert', 'Course deleted.', 'ok');
+          await loadAll();
+        } catch (err) { alertBox('courseAlert', err.message); }
+      }
+    });
+
+    // SETTINGS
+    $('settingsForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await api('/api/admin/settings', {
+          method: 'PUT',
+          body: JSON.stringify({
+            classTime: $('setTime').value.trim(),
+            classLink: $('setLink').value.trim(),
+            confirmationMessage: $('setMsg').value.trim(),
+          }),
+        });
+        alertBox('settingsAlert', 'Settings saved.', 'ok');
+      } catch (err) { alertBox('settingsAlert', err.message); }
+    });
+
+    // TABS
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+        btn.classList.add('active');
+        $('panel-' + btn.dataset.tab).classList.add('active');
+      });
+    });
+
+    $('refreshBtn').addEventListener('click', loadAll);
+
+    // Auto-login if token still valid
+    if (token) {
+      enterDashboard().catch(() => logout());
+    }
+  </script>
+</body>
+</html>

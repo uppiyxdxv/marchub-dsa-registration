@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: marchub-dsa-registration
+    runtime: node
+    rootDir: dsa-payment
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: RAZORPAY_KEY_ID
+        value: rzp_live_TgdmsHZApPXErX
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB
+        value: marchub_dsa

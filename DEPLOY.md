@@ -1,0 +1,86 @@
+# marchub DSA Registration — Razorpay + Admin Panel
+
+Small one-service website: public registration page with Razorpay Checkout, server-side payment signature verification, persistent registration storage, and a password-protected admin panel where you can view registrations and change course names.
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `index.html` | Public registration page (courses loaded from server, Razorpay Checkout) |
+| `admin.html` | Admin panel (registrations, CSV export, course names/fees, settings) |
+| `server.js` | Node.js API, Razorpay order creation & HMAC verification, storage |
+| `package.json` | Dependencies (`mongodb`) and start script |
+| `render.yaml` | One-click Render Blueprint config |
+
+## 1. Required environment variables
+
+| Variable | Value |
+| --- | --- |
+| `RAZORPAY_KEY_ID` | Your Razorpay key ID (defaults to `rzp_live_TgdmsHZApPXErX`) |
+| `RAZORPAY_KEY_SECRET` | **Required.** The secret that matches the key ID above, from Razorpay Dashboard → Settings → API Keys |
+| `ADMIN_PASSWORD` | **Required.** Password for `/admin.html` |
+| `MONGODB_URI` | **Recommended.** MongoDB Atlas connection string so registrations persist across server restarts |
+| `MONGODB_DB` | `marchub_dsa` (keeps data separate from your main `marchub` database) |
+
+> If `MONGODB_URI` is not set, registrations are stored in `data/db.json`. On Render's free plan the filesystem is temporary, so data can be lost on restart — use MongoDB Atlas for a live site.
+
+> A `rzp_live_...` key ID must be paired with its **live** secret. If you only have test keys, set **both** `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` to the test pair.
+
+## 2. Deploy to Render (live server, free)
+
+**Option A — Blueprint (recommended)**
+1. Push this repository (with `render.yaml` at the repo root) to GitHub.
+2. Open <https://dashboard.render.com> → **New** → **Blueprint**.
+3. Connect the GitHub repo. Render detects `render.yaml` and asks for the `sync: false` secrets:
+   - `RAZORPAY_KEY_SECRET`
+   - `ADMIN_PASSWORD`
+   - `MONGODB_URI`
+4. Click **Apply**. Your site goes live at `https://marchub-dsa-registration.onrender.com`.
+
+**Option B — Manual Web Service**
+1. Render Dashboard → **New** → **Web Service** → connect repo.
+2. Settings:
+   - Root Directory: `dsa-payment`
+   - Runtime: `Node`
+   - Build Command: `npm install`
+   - Start Command: `npm start`
+   - Health Check Path: `/api/health`
+3. Add the environment variables from the table above.
+4. Click **Create Web Service**.
+
+## 3. Local testing
+
+```powershell
+cd dsa-payment
+npm install
+$env:RAZORPAY_KEY_SECRET = "your_razorpay_secret"
+$env:ADMIN_PASSWORD = "choose-a-strong-password"
+# optional:
+$env:MONGODB_URI = "mongodb+srv://..."
+npm start
+```
+
+Open:
+- Website: <http://localhost:3000>
+- Admin: <http://localhost:3000/admin.html>
+- Health check: <http://localhost:3000/api/health>
+
+## 4. Using the admin panel
+
+- Sign in at `/admin.html` with `ADMIN_PASSWORD`.
+- **Registrations**: search/filter, change status (Pending / Confirmed / Rejected), add notes, delete, export CSV. Only payments whose Razorpay signature verified successfully are marked `PAID`.
+- **Courses**: add a course, rename it, change fee, or hide/delete it. The public registration page loads its course list live from `/api/courses`, so changes appear immediately. Past registrations keep the course name they signed up with.
+- **Settings**: edit class timing, class meeting link, and the message shown after payment.
+
+## 5. Payment flow (security notes)
+
+1. Browser submits student details → `POST /api/orders`.
+2. Server creates a Razorpay order through `https://api.razorpay.com/v1/orders` using Basic Auth with your key ID + secret, and saves a `PENDING` registration with the order ID.
+3. Razorpay Checkout collects payment and returns `razorpay_order_id`, `razorpay_payment_id`, `razorpay_signature`.
+4. Browser calls `POST /api/verify`. Server recomputes `HMAC-SHA256(order_id + "|" + payment_id, secret)` and compares with `timingSafeEqual`. Only on a match is the registration marked `PAID`.
+5. Admin endpoints require a 24-hour HMAC-signed bearer token; the password is never sent to the browser.
+
+## 6. Verify deployment
+
+- `GET https://your-url/api/health` → `paymentConfigured: true`, `adminPasswordSet: true`, `storage: "mongodb"` (or `"file"`).
+- Register once with a small real payment, then check `/admin.html` for the `PAID` record and its Razorpay payment ID in the dashboard (and in Razorpay Dashboard → Payments).

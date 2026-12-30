@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>marchub DSA Classes — Registration</title>
+  <meta name="description" content="Register for marchub's two-week DSA classes with Razorpay payment." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <style>
+    :root {
+      --bg: #ffffff; --bg2: #f0f4f8; --accent: #1e3a5f; --accent2: #2c5282;
+      --text: #1a202c; --muted: #718096; --border: #cbd5e0;
+      --font-display: 'Syne', sans-serif; --font-mono: 'Space Mono', monospace;
+      --radius: 12px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body { font-family: var(--font-display); background: var(--bg); color: var(--text); line-height: 1.6; overflow-x: hidden; }
+    a { text-decoration: none; color: inherit; }
+    .navbar {
+      position: fixed; top: 0; left: 0; width: 100%; padding: 14px 5%;
+      display: flex; justify-content: space-between; align-items: center;
+      background: rgba(255,255,255,.95); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border); z-index: 1000;
+      transition: box-shadow .2s, padding .2s;
+    }
+    .navbar.scrolled { padding: 10px 5%; box-shadow: 0 4px 20px rgba(30,58,95,.1); }
+    .nav-logo { display: flex; align-items: center; gap: 10px; font-size: 1.45rem; font-weight: 800; letter-spacing: -0.03em; color: var(--accent); }
+    .logo-mark {
+      width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; font-weight: 800;
+    }
+    .nav-right { display: flex; align-items: center; gap: 1rem; }
+    .nav-tag { font-family: var(--font-mono); font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .nav-link { font-size: .85rem; font-weight: 700; color: var(--accent); border: 1px solid var(--border); padding: .45rem .9rem; border-radius: 8px; }
+    .nav-link:hover { border-color: var(--accent); background: var(--bg2); }
+
+    .page { min-height: 100vh; padding: 7.5rem 5% 3rem; background: linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%); }
+    .layout { max-width: 1060px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: start; }
+    .badge {
+      display: inline-block; padding: .4rem 1rem; border-radius: 100px;
+      background: rgba(30,58,95,.1); border: 1px solid rgba(30,58,95,.2);
+      color: var(--accent); font-family: var(--font-mono); font-size: .78rem; margin-bottom: 1.2rem;
+    }
+    h1 { font-size: clamp(2.1rem, 4.4vw, 3.3rem); line-height: 1.1; letter-spacing: -0.04em; font-weight: 800; margin-bottom: 1rem; }
+    .gradient-text { background: linear-gradient(135deg, var(--accent), #3182ce); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .lead { color: var(--muted); font-size: 1.02rem; margin-bottom: 2rem; }
+    .lead strong { color: var(--text); }
+    .highlights { display: flex; flex-direction: column; gap: 1rem; margin-bottom: 1.75rem; }
+    .hi { display: flex; gap: .9rem; align-items: flex-start; }
+    .hi-icon {
+      width: 42px; height: 42px; min-width: 42px; border-radius: 10px;
+      background: rgba(30,58,95,.08); border: 1px solid rgba(30,58,95,.12);
+      display: flex; align-items: center; justify-content: center; font-size: 1.15rem;
+    }
+    .hi h4 { font-size: .93rem; font-weight: 700; }
+    .hi p { font-size: .84rem; color: var(--muted); }
+    .privacy { display: flex; gap: .7rem; font-size: .8rem; color: var(--muted); margin-top: 1.5rem; }
+
+    .card {
+      background: #fff; border: 1px solid var(--border); border-radius: 16px; padding: 2rem;
+      box-shadow: 0 8px 30px rgba(30,58,95,.08);
+    }
+    .card h2 { font-size: 1.45rem; font-weight: 800; letter-spacing: -0.02em; }
+    .card-sub { font-size: .86rem; color: var(--muted); margin: .25rem 0 1.5rem; padding-bottom: 1.2rem; border-bottom: 1px solid var(--border); }
+    .group { margin-bottom: 1.15rem; }
+    .group label { display: block; font-size: .84rem; font-weight: 700; margin-bottom: .45rem; }
+    .req { color: #dc2626; }
+    .group input, .group select {
+      width: 100%; padding: .82rem 1rem; border: 1px solid var(--border); border-radius: 10px;
+      background: #fff; color: var(--text); font-family: var(--font-display); font-size: .94rem; outline: none;
+      transition: border-color .2s, box-shadow .2s; appearance: none;
+    }
+    .group input::placeholder { color: #a0aec0; }
+    .group input:focus, .group select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(30,58,95,.08); }
+    .group input.err, .group select.err { border-color: #dc2626; }
+    .select-wrap { position: relative; }
+    .select-wrap::after { content: "▾"; position: absolute; right: 1rem; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+    .err-msg { display: none; color: #dc2626; font-size: .78rem; font-weight: 600; margin-top: .4rem; }
+    .err-msg.show { display: block; }
+    .alert { display: none; padding: .85rem 1rem; border-radius: 10px; font-size: .84rem; line-height: 1.5; margin-bottom: 1rem; }
+    .alert.show { display: block; }
+    .alert.error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
+    .alert.info { background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; }
+    .fee-box {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--bg2); border: 1px solid var(--border); border-radius: 10px;
+      padding: .85rem 1rem; margin: 1.3rem 0 1rem;
+    }
+    .fee-box .lbl { font-size: .82rem; color: var(--muted); }
+    .fee-box .val { font-size: 1.25rem; font-weight: 800; color: var(--accent); font-family: var(--font-mono); }
+    .btn-pay {
+      width: 100%; padding: 1rem 1.5rem; border: none; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff;
+      font-family: var(--font-display); font-size: 1rem; font-weight: 700; cursor: pointer;
+      box-shadow: 0 4px 16px rgba(30,58,95,.25); transition: all .25s;
+    }
+    .btn-pay:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(30,58,95,.32); }
+    .btn-pay:disabled { opacity: .7; cursor: not-allowed; }
+    .note { font-size: .75rem; color: var(--muted); text-align: center; margin-top: .85rem; }
+    .success { display: none; text-align: center; padding: 1.5rem .5rem; }
+    .success.show { display: block; }
+    .success-icon {
+      width: 68px; height: 68px; border-radius: 50%; margin: 0 auto 1.1rem;
+      background: rgba(16,185,129,.12); border: 1px solid rgba(16,185,129,.25);
+      color: #059669; display: flex; align-items: center; justify-content: center; font-size: 1.9rem;
+    }
+    .success h3 { font-size: 1.5rem; font-weight: 800; margin-bottom: .6rem; }
+    .success p { color: var(--muted); font-size: .92rem; max-width: 360px; margin: 0 auto 1.25rem; }
+    .receipt {
+      background: var(--bg2); border: 1px solid var(--border); border-radius: 10px;
+      padding: .9rem 1.1rem; text-align: left; margin-bottom: 1.25rem;
+    }
+    .receipt .row { display: flex; justify-content: space-between; gap: 1rem; font-size: .83rem; padding: .35rem 0; border-bottom: 1px dashed #dce4ec; }
+    .receipt .row:last-child { border-bottom: none; }
+    .receipt .k { color: var(--muted); }
+    .receipt .v { font-weight: 700; text-align: right; word-break: break-word; }
+    .btn-outline {
+      padding: .7rem 1.4rem; border-radius: 10px; border: 1px solid var(--border);
+      background: transparent; color: var(--accent); font-family: var(--font-display);
+      font-weight: 700; font-size: .88rem; cursor: pointer;
+    }
+    .btn-outline:hover { border-color: var(--accent); background: rgba(30,58,95,.04); }
+    footer { max-width: 1060px; margin: 3rem auto 0; padding-top: 1.5rem; border-top: 1px solid var(--border); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem; font-size: .8rem; color: var(--muted); }
+    footer a { color: var(--accent); font-weight: 600; }
+    @media (max-width: 860px) { .layout { grid-template-columns: 1fr; gap: 2rem; } .nav-tag { display: none; } }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar" id="navbar">
+    <div class="nav-logo"><div class="logo-mark">M</div><span>marchub</span></div>
+    <div class="nav-right">
+      <span class="nav-tag">DSA Registration</span>
+      <a href="admin.html" class="nav-link">Admin Panel</a>
+    </div>
+  </nav>
+
+  <main class="page">
+    <div class="layout">
+      <div>
+        <div class="badge">🚀 New Batch &bull; Limited Seats</div>
+        <h1>DSA Classes.<br/><span class="gradient-text">Build Your Edge.</span></h1>
+        <p class="lead">
+          A focused <strong>two-week</strong> Data Structures &amp; Algorithms program.
+          Evening classes, hands-on practice, and <strong>internships for the best learners</strong>.
+        </p>
+        <div class="highlights">
+          <div class="hi"><div class="hi-icon">📅</div><div><h4>2-Week Program</h4><p>Structured sessions that build strong fundamentals fast.</p></div></div>
+          <div class="hi"><div class="hi-icon">⏰</div><div><h4 id="classTimeDisplay">7 PM – 8 PM</h4><p>Evening timings that fit around your college schedule.</p></div></div>
+          <div class="hi"><div class="hi-icon">💼</div><div><h4>Internships for Best Learners</h4><p>Top performers get internship opportunities at marchub.</p></div></div>
+          <div class="hi"><div class="hi-icon">🔒</div><div><h4>Secure Payment</h4><p>Pay the entry fee safely through Razorpay. Receipt is saved instantly.</p></div></div>
+        </div>
+        <div class="privacy"><span>🔐</span><p>Your details are used only for this program and are visible only to the marchub admin.</p></div>
+      </div>
+
+      <div class="card">
+        <div id="formArea">
+          <h2>Register now</h2>
+          <p class="card-sub">Complete the payment to confirm your seat.</p>
+          <div class="alert" id="alertBox" role="alert"></div>
+          <form id="regForm" novalidate>
+            <div class="group">
+              <label for="name">Full Name <span class="req">*</span></label>
+              <input id="name" type="text" placeholder="Your full name" autocomplete="name" />
+              <div class="err-msg" id="err-name">Please enter your full name.</div>
+            </div>
+            <div class="group">
+              <label for="email">Email Address <span class="req">*</span></label>
+              <input id="email" type="email" placeholder="you@example.com" autocomplete="email" />
+              <div class="err-msg" id="err-email">Please enter a valid email address.</div>
+            </div>
+            <div class="group">
+              <label for="phone">Phone Number <span class="req">*</span></label>
+              <input id="phone" type="tel" placeholder="10-digit mobile number" autocomplete="tel" inputmode="numeric" />
+              <div class="err-msg" id="err-phone">Please enter a valid 10-digit mobile number.</div>
+            </div>
+            <div class="group">
+              <label for="year">Year of Studying <span class="req">*</span></label>
+              <div class="select-wrap">
+                <select id="year">
+                  <option value="">Select your year</option>
+                  <option value="1st Year">1st Year</option>
+                  <option value="2nd Year">2nd Year</option>
+                  <option value="3rd Year">3rd Year</option>
+                  <option value="4th Year">4th Year</option>
+                  <option value="Passed out">Passed out</option>
+                </select>
+              </div>
+              <div class="err-msg" id="err-year">Please select your year of studying.</div>
+            </div>
+            <div class="group">
+              <label for="course">Course <span class="req">*</span></label>
+              <div class="select-wrap">
+                <select id="course">
+                  <option value="">Loading courses...</option>
+                </select>
+              </div>
+              <div class="err-msg" id="err-course">Please select a course.</div>
+            </div>
+
+            <div class="fee-box">
+              <span class="lbl">Entry fee (pay via Razorpay)</span>
+              <span class="val" id="feeDisplay">₹1</span>
+            </div>
+
+            <button type="submit" class="btn-pay" id="payBtn">Pay with Razorpay</button>
+            <p class="note">You will be redirected to Razorpay's secure checkout. No card details are stored here.</p>
+          </form>
+        </div>
+
+        <div class="success" id="successArea" aria-live="polite">
+          <div class="success-icon">✓</div>
+          <h3>Payment verified!</h3>
+          <p id="successMessage">Thank you! Your registration is saved.</p>
+          <div class="receipt">
+            <div class="row"><span class="k">Name</span><span class="v" id="s-name"></span></div>
+            <div class="row"><span class="k">Email</span><span class="v" id="s-email"></span></div>
+            <div class="row"><span class="k">Course</span><span class="v" id="s-course"></span></div>
+            <div class="row"><span class="k">Payment ID</span><span class="v" id="s-payment"></span></div>
+          </div>
+          <button type="button" class="btn-outline" id="anotherBtn">Register another student</button>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <span>© <span id="yearNow"></span> marchub. All rights reserved.</span>
+      <span>Questions? <a href="mailto:marchub2026@gmail.com">marchub2026@gmail.com</a> &nbsp;·&nbsp; <a href="admin.html">Admin</a></span>
+    </footer>
+  </main>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    let config = null;
+    let courses = [];
+
+    function showAlert(msg, type = 'error') {
+      $('alertBox').textContent = msg;
+      $('alertBox').className = 'alert show ' + type;
+    }
+    function clearAlert() { $('alertBox').className = 'alert'; }
+
+    function setErr(id, invalid) {
+      $('err-' + id).classList.toggle('show', invalid);
+      $(id).classList.toggle('err', invalid);
+    }
+
+    function updateFeeDisplay() {
+      const c = courses.find(x => x.id === $('course').value);
+      const paise = c ? c.feePaise : 100;
+      $('feeDisplay').textContent = '₹' + (paise / 100).toFixed(paise % 100 === 0 ? 0 : 2);
+      $('payBtn').textContent = 'Pay ' + $('feeDisplay').textContent + ' with Razorpay';
+    }
+
+    async function loadInitial() {
+      try {
+        const [cfgRes, courseRes, settingsRes] = await Promise.all([
+          fetch('/api/config'), fetch('/api/courses'), fetch('/api/settings'),
+        ]);
+        config = await cfgRes.json();
+        courses = (await courseRes.json()).courses || [];
+        const settings = await settingsRes.json();
+        if (settings.classTime) $('classTimeDisplay').textContent = settings.classTime;
+        if (settings.confirmationMessage) $('successMessage').textContent = settings.confirmationMessage;
+
+        const sel = $('course');
+        sel.innerHTML = '<option value="">Select a course</option>' +
+          courses.map(c => `<option value="${escapeAttr(c.id)}">${escapeHtml(c.name)} — ₹${formatRupees(c.feePaise)}</option>`).join('');
+        updateFeeDisplay();
+
+        if (!config.paymentConfigured) {
+          showAlert('Payment gateway is not configured on the server yet. Ask the admin to set RAZORPAY_KEY_SECRET.', 'info');
+        }
+        if (courses.length === 0) {
+          showAlert('No courses are available yet. Please add one in the Admin Panel.', 'info');
+        }
+        $('payBtn').disabled = !config.paymentConfigured || courses.length === 0;
+      } catch (err) {
+        showAlert('Could not load courses from the server. Please refresh.');
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function escapeAttr(s) { return escapeHtml(s); }
+    function formatRupees(paise) {
+      return (Number(paise || 0) / 100).toFixed(paise % 100 === 0 ? 0 : 2);
+    }
+
+    function validate() {
+      let ok = true;
+      const name = $('name').value.trim();
+      const email = $('email').value.trim();
+      const phone = $('phone').value.replace(/\D/g, '');
+      const year = $('year').value;
+      const course = $('course').value;
+
+      const nBad = name.length < 2 || name.length > 80;
+      setErr('name', nBad); if (nBad) ok = false;
+      const eBad = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+      setErr('email', eBad); if (eBad) ok = false;
+      const pBad = phone.length < 10 || phone.length > 15;
+      setErr('phone', pBad); if (pBad) ok = false;
+      const yBad = !year;
+      setErr('year', yBad); if (yBad) ok = false;
+      const cBad = !courses.some(c => c.id === course);
+      setErr('course', cBad); if (cBad) ok = false;
+      return ok;
+    }
+
+    ['name', 'email', 'phone', 'year', 'course'].forEach(id => {
+      $(id).addEventListener('input', () => { setErr(id, false); clearAlert(); });
+      $(id).addEventListener('change', () => { setErr(id, false); clearAlert(); });
+    });
+    $('course').addEventListener('change', updateFeeDisplay);
+
+    function showSuccess(values, paymentId) {
+      $('s-name').textContent = values.name;
+      $('s-email').textContent = values.email;
+      $('s-course').textContent = values.courseName;
+      $('s-payment').textContent = paymentId || '—';
+      $('formArea').style.display = 'none';
+      $('successArea').classList.add('show');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function verifyPayment(response, values) {
+      try {
+        const res = await fetch('/api/verify', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            razorpay_order_id: response.razorpay_order_id,
+            razorpay_payment_id: response.razorpay_payment_id,
+            razorpay_signature: response.razorpay_signature,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) throw new Error(data.error || 'Payment verification failed');
+        showSuccess(values, response.razorpay_payment_id);
+      } catch (err) {
+        clearAlert();
+        showAlert('Payment was completed but verification failed: ' + err.message + '. Please contact the admin with your payment ID ' + response.razorpay_payment_id);
+      }
+    }
+
+    $('regForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAlert();
+      if (!validate()) return;
+      if (!config || !config.paymentConfigured) {
+        showAlert('Razorpay is not configured on this server yet.');
+        return;
+      }
+      if (typeof Razorpay === 'undefined') {
+        showAlert('Could not load Razorpay checkout. Check your internet connection and try again.');
+        return;
+      }
+
+      const values = {
+        name: $('name').value.trim(),
+        email: $('email').value.trim(),
+        phone: $('phone').value.replace(/\D/g, ''),
+        year: $('year').value,
+        courseId: $('course').value,
+        courseName: courses.find(c => c.id === $('course').value).name,
+      };
+
+      $('payBtn').disabled = true;
+      $('payBtn').textContent = 'Starting payment...';
+
+      try {
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(values),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not create payment order');
+
+        const options = {
+          key: data.keyId,
+          amount: data.amount,
+          currency: data.currency,
+          name: 'marchub',
+          description: data.courseName,
+          order_id: data.orderId,
+          prefill: { name: values.name, email: values.email, contact: values.phone },
+          theme: { color: '#1e3a5f' },
+          handler: function (response) { verifyPayment(response, values); },
+          modal: {
+            ondismiss: function () {
+              $('payBtn').disabled = false;
+              updateFeeDisplay();
+            },
+          },
+        };
+        const rzp = new Razorpay(options);
+        rzp.on('payment.failed', function (resp) {
+          showAlert('Payment failed: ' + (resp.error && resp.error.description ? resp.error.description : 'Please try again.'));
+        });
+        rzp.open();
+        $('payBtn').textContent = 'Complete payment in Razorpay...';
+      } catch (err) {
+        showAlert(err.message);
+        $('payBtn').disabled = false;
+        updateFeeDisplay();
+      }
+    });
+
+    $('anotherBtn').addEventListener('click', () => {
+      $('regForm').reset();
+      $('successArea').classList.remove('show');
+      $('formArea').style.display = '';
+      clearAlert();
+      updateFeeDisplay();
+    });
+
+    $('yearNow').textContent = new Date().getFullYear();
+    window.addEventListener('scroll', () => $('navbar').classList.toggle('scrolled', window.scrollY > 10));
+    loadInitial();
+  </script>
+</body>
+</html>

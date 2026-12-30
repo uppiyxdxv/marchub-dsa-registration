@@ -1,0 +1,17 @@
+{
+  "name": "marchub-dsa-registration",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Small Razorpay-enabled DSA class registration website with admin panel",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "mongodb": "^6.12.0"
+  }
+}

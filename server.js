@@ -32,7 +32,8 @@ const CEO_EMAIL = (process.env.CEO_EMAIL || 'marchub2026@gmail.com').trim();
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
 const ROOT = __dirname;
-const DATA_DIR = path.join(ROOT, 'data');
+// For permanent storage on hosts with a persistent disk (e.g. Render Disk), set DATA_DIR=/var/data
+const DATA_DIR = (process.env.DATA_DIR || path.join(ROOT, 'data')).trim();
 const DATA_FILE = path.join(DATA_DIR, 'db.json');
 
 const paymentConfigured = Boolean(RAZORPAY_KEY_ID && RAZORPAY_KEY_SECRET);
@@ -76,14 +77,34 @@ async function initStorage() {
       mongoDb = client.db(process.env.MONGODB_DB || 'marchub_dsa');
       storageMode = 'mongodb';
       const courses = mongoDb.collection('courses');
+      const settings = mongoDb.collection('settings');
+      const regCount = await mongoDb.collection('registrations').countDocuments();
+
+      // Seed defaults
       if ((await courses.countDocuments()) === 0) {
         await courses.insertMany(DEFAULT_COURSES.map(c => ({ ...c })));
       }
-      const settings = mongoDb.collection('settings');
-      if ((await settings.countDocuments()) === 0) {
-        await settings.insertOne({ _id: 'main', ...DEFAULT_SETTINGS });
+      let seedSettings = { ...DEFAULT_SETTINGS };
+      // Migrate local file data into MongoDB once (safe, non-destructive)
+      try {
+        const raw = await fsp.readFile(DATA_FILE, 'utf8');
+        const local = JSON.parse(raw);
+        if (local && local.settings && typeof local.settings === 'object') seedSettings = { ...seedSettings, ...local.settings };
+        if (regCount === 0 && local && Array.isArray(local.registrations) && local.registrations.length) {
+          await mongoDb.collection('registrations').insertMany(local.registrations.map(r => ({ ...r })));
+          console.log('Migrated', local.registrations.length, 'local registrations to MongoDB');
+        }
+        if (local && Array.isArray(local.courses) && local.courses.length) {
+          for (const c of local.courses) {
+            await courses.updateOne({ id: c.id }, { $setOnInsert: c }, { upsert: true });
+          }
+        }
+      } catch (_) { /* no local file */ }
+
+      if (!(await settings.findOne({ _id: 'main' }))) {
+        await settings.insertOne({ _id: 'main', ...seedSettings });
       }
-      console.log('Storage: MongoDB connected');
+      console.log('Storage: MongoDB connected (permanent)');
       return;
     } catch (err) {
       console.error('MongoDB connection failed, falling back to local file:', err.message);
@@ -105,6 +126,7 @@ async function initStorage() {
   if (!Array.isArray(fileData.registrations)) fileData.registrations = [];
   if (!fileData.settings) fileData.settings = { ...DEFAULT_SETTINGS };
   await persistFile();
+  console.warn('WARNING: Using local file storage (' + DATA_FILE + '). On Render free hosting this is temporary and can be lost on restart/redeploy. Set MONGODB_URI for permanent storage.');
   console.log('Storage: local file (' + DATA_FILE + ')');
 }
 
@@ -422,6 +444,8 @@ async function handle(req, res) {
       razorpayKeyId: RAZORPAY_KEY_ID || null,
       adminPasswordSet: Boolean(ADMIN_PASSWORD),
       storage: storageMode,
+      persistent: storageMode === 'mongodb',
+      storageWarning: storageMode === 'mongodb' ? null : 'Local file storage is temporary on Render and may be lost on restart/redeploy. Set MONGODB_URI to MongoDB Atlas for permanent registration storage.',
     });
   }
 

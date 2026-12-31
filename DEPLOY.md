@@ -22,7 +22,7 @@ Small one-service website: public registration page with Razorpay Checkout, serv
 | `MONGODB_URI` | **Recommended.** MongoDB Atlas connection string so registrations persist across server restarts |
 | `MONGODB_DB` | `marchub_dsa` (keeps data separate from your main `marchub` database) |
 
-> If `MONGODB_URI` is not set, registrations are stored in `data/db.json`. On Render's free plan the filesystem is temporary, so data can be lost on restart — use MongoDB Atlas for a live site.
+> **Important:** If `MONGODB_URI` is not set, registrations are stored in `data/db.json`. On Render the filesystem is ephemeral, so data **WILL be lost** on restart/redeploy/sleep. The admin panel shows a storage warning in this mode. Use MongoDB Atlas (recommended) or a Render persistent disk.
 
 > A `rzp_live_...` key ID must be paired with its **live** secret. If you only have test keys, set **both** `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` to the test pair.
 
@@ -104,3 +104,17 @@ The checkout now closes the scanner automatically on `payment.failed` and shows 
 
 - `GET https://your-url/api/health` → `paymentConfigured: true`, `adminPasswordSet: true`, `storage: "mongodb"` (or `"file"`).
 - Register once with a small real payment, then check `/admin.html` for the `PAID` record and its Razorpay payment ID in the dashboard (and in Razorpay Dashboard → Payments).
+
+
+## Permanent storage setup (fix for disappearing registrations)
+
+1. Fix/create MongoDB Atlas credentials (Database Access user + password). In Network Access allow `0.0.0.0/0` (or Render egress IPs).
+2. Build the URI (URL-encode password if it has special chars):
+   `mongodb+srv://<user>:<password>@marchub.nuu7uqj.mongodb.net/?retryWrites=true&w=majority&appName=marchub`
+3. In Render → service → Environment, set:
+   - `MONGODB_URI` = the URI above
+   - `MONGODB_DB` = `marchub_dsa`
+4. Save and redeploy. Verify:
+   - `GET /api/health` shows `"storage":"mongodb","persistent":true`
+   - Admin dashboard shows green "Storage: MongoDB connected (permanent)".
+5. Once connected, registrations are permanent and survive restarts/redeploys. Any existing local `data/db.json` records are auto-migrated to MongoDB on first connect.

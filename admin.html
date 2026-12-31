@@ -139,6 +139,7 @@
     </div>
 
     <div class="stats" id="stats"></div>
+    <div class="alert show error" id="storageAlert" style="display:none;"></div>
     <div class="alert" id="dashAlert" role="alert"></div>
 
     <div class="tabs">
@@ -294,13 +295,26 @@
 
     async function loadAll() {
       try {
-        const [r, c, s] = await Promise.all([
+        const [r, c, s, h] = await Promise.all([
           api('/api/admin/registrations'),
           api('/api/admin/courses'),
           api('/api/admin/settings'),
+          api('/api/health').catch(() => ({ storage: 'unknown', persistent: false, storageWarning: null })),
         ]);
         registrations = r.registrations || [];
         courses = c.courses || [];
+        const storageAlert = $('storageAlert');
+        if (h && h.storageWarning) {
+          storageAlert.style.display = 'block';
+          storageAlert.className = 'alert show error';
+          storageAlert.textContent = 'Storage warning: ' + h.storageWarning;
+        } else if (h && h.persistent) {
+          storageAlert.style.display = 'block';
+          storageAlert.className = 'alert show ok';
+          storageAlert.textContent = 'Storage: MongoDB connected (permanent). Registrations are saved safely.';
+        } else {
+          storageAlert.style.display = 'none';
+        }
         $('setProgramTitle').value = s.settings.programTitle || '';
         $('setProgramDesc').value = s.settings.programDesc || '';
         $('setTime').value = s.settings.classTime || '';
